@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "name": "pltb",
+  "parts": [
+    {
+      "id": "esp32c31",
+      "type": "esp32c3",
+      "x": 0,
+      "y": 0
+    }
+  ],
+  "wires": [],
+  "projects": {
+    "esp32c31": {
+      "files": {
+        "sketch.ino": "// pltb: blinks an LED. Edit it, then: npx @mokxi/cli push && npx @mokxi/cli run\n\nconst int LED = 2;\n\nvoid setup() {\n  Serial.begin(115200);\n  pinMode(LED, OUTPUT);\n  Serial.println(\"ready\");\n}\n\nvoid loop() {\n  digitalWrite(LED, HIGH);\n  delay(500);\n  digitalWrite(LED, LOW);\n  delay(500);\n}\n"
+      },
+      "main": "sketch.ino"
+    }
+  }
+}

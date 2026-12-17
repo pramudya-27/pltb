@@ -1,0 +1,8 @@
+{
+  "files.associations": {
+    "diagram.mokxi.json": "json"
+  },
+  "files.exclude": {
+    ".mokxi": true
+  }
+}

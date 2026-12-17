@@ -1,0 +1,468 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Light Control Room Mode — Hayanaka Aerotech Pale Sage & Emerald */
+    --scada-bg: 239 247 243;           /* #EFF7F3 */
+    --scada-secondary: 255 255 255;    /* #FFFFFF */
+    --sidebar-bg: 243 250 246;         /* #F3FAF6 */
+    --scada-panel: 255 255 255;        /* #FFFFFF */
+    --scada-panel-elevated: 234 246 240;
+    --scada-border: 194 219 206;       /* #C2DBCE */
+    --scada-primary: 5 150 105;        /* #059669 Emerald Accent */
+    --brand-bright: 16 185 129;        /* #10B981 */
+    --brand-primary: 4 120 87;         /* #047857 Primary Green */
+    --brand-secondary: 6 95 70;        /* #065F46 Deep Forest */
+    --scada-success: 16 185 129;       /* #10B981 */
+    --scada-warning: 217 119 6;        /* #D97706 */
+    --scada-danger: 220 38 38;         /* #DC2626 */
+    --scada-text: 7 19 15;             /* #07130F */
+    --scada-muted: 71 96 84;           /* #476054 */
+    --scada-subtle: 102 126 114;
+
+    --background: 150 33% 95%;
+    --foreground: 160 46% 5%;
+    --card: 0 0% 100%;
+    --card-foreground: 160 46% 5%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 160 46% 5%;
+    --primary: 163 94% 24%;
+    --primary-foreground: 152 81% 96%;
+    --secondary: 150 25% 91%;
+    --secondary-foreground: 160 46% 5%;
+    --muted: 150 22% 91%;
+    --muted-foreground: 151 15% 33%;
+    --accent: 152 30% 90%;
+    --accent-foreground: 160 46% 5%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 152 81% 96%;
+    --border: 149 26% 81%;
+    --input: 149 26% 81%;
+    --ring: 160 84% 39%;
+    --radius: 0.5rem;
+  }
+
+  .dark {
+    /* DARK FUTURISTIC GREEN DESIGN SYSTEM — HAYANAKA AEROTECH */
+    --scada-bg: 7 19 15;               /* #07130F Primary Background */
+    --scada-secondary: 11 25 19;       /* #0B1913 Secondary Background */
+    --sidebar-bg: 13 27 21;            /* #0D1B15 Sidebar Background */
+    --scada-panel: 18 36 27;           /* #12241B Card Background */
+    --scada-panel-elevated: 23 45 34;  /* #172D22 Elevated Surface */
+    --scada-border: 37 66 52;          /* #254234 Border */
+    --brand-primary: 4 120 87;         /* #047857 Primary Green */
+    --brand-secondary: 6 95 70;        /* #065F46 Deep Emerald Green */
+    --scada-primary: 16 185 129;       /* #10B981 Emerald Accent */
+    --brand-bright: 52 211 153;        /* #34D399 Bright Green */
+    --scada-success: 16 185 129;       /* #10B981 Emerald Normal / ON */
+    --scada-warning: 245 158 11;       /* #F59E0B Warning */
+    --scada-danger: 239 68 68;         /* #EF4444 Danger */
+    --scada-text: 236 253 245;         /* #ECFDF5 Primary Text */
+    --scada-muted: 167 184 172;        /* #A7B8AC Secondary Text */
+    --scada-subtle: 113 133 121;       /* #718579 Muted Text */
+
+    --background: 160 46% 5%;
+    --foreground: 152 81% 96%;
+    --card: 150 33% 11%;
+    --card-foreground: 152 81% 96%;
+    --popover: 153 36% 8%;
+    --popover-foreground: 152 81% 96%;
+    --primary: 160 84% 39%;
+    --primary-foreground: 160 46% 5%;
+    --secondary: 154 39% 7%;
+    --secondary-foreground: 152 81% 96%;
+    --muted: 150 28% 14%;
+    --muted-foreground: 138 11% 69%;
+    --accent: 150 32% 15%;
+    --accent-foreground: 152 81% 96%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 152 81% 96%;
+    --border: 151 28% 20%;
+    --input: 151 28% 20%;
+    --ring: 160 84% 39%;
+    --radius: 0.5rem;
+  }
+
+  * {
+    @apply border-scada-border;
+  }
+
+  html,
+  body {
+    overflow-x: clip;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  body {
+    @apply bg-scada-bg text-scada-text;
+  }
+
+  .dark body {
+    background-image:
+      radial-gradient(ellipse 65% 40% at 15% -5%, rgba(16, 185, 129, 0.08), transparent 60%),
+      radial-gradient(ellipse 50% 35% at 88% 0%, rgba(4, 120, 87, 0.07), transparent 58%);
+    background-attachment: fixed;
+  }
+}
+
+@layer utilities {
+  /* Typography hierarchy per HAYANAKA AEROTECH design system */
+  .font-hero {
+    font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .font-heading {
+    font-family: 'Manrope', 'Inter', system-ui, sans-serif;
+  }
+
+  .font-telemetry {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Futuristic Dark Green Glassmorphic Card Surface with 3D depth */
+  .scada-panel {
+    @apply rounded-lg border border-scada-border/90 bg-scada-panel/90 backdrop-blur-md transition-all duration-200;
+    box-shadow:
+      0 10px 28px -14px rgba(2, 10, 7, 0.72),
+      inset 0 1px 0 rgba(52, 211, 153, 0.08);
+  }
+
+  .scada-panel-interactive {
+    @apply scada-panel;
+  }
+
+  .scada-panel-interactive:hover {
+    border-color: rgba(16, 185, 129, 0.36);
+    transform: translateY(-2px);
+    box-shadow:
+      0 16px 34px -14px rgba(2, 10, 7, 0.82),
+      0 0 0 1px rgba(16, 185, 129, 0.16),
+      inset 0 1px 0 rgba(52, 211, 153, 0.16);
+  }
+
+  .scada-panel-header {
+    @apply flex items-center justify-between gap-2 px-4 py-3 border-b border-scada-border/80;
+  }
+
+  .scada-micro-label {
+    font-family: 'Manrope', 'Inter', system-ui, sans-serif;
+    @apply text-[11px] font-semibold uppercase tracking-wider text-scada-muted;
+  }
+}
+
+/* Layered Futuristic Sidebar Container (photo & tuned readability scrim live in SidebarVisualLayer) */
+.sidebar-futuristic {
+  position: relative;
+  background-color: rgb(var(--sidebar-bg));
+  isolation: isolate;
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgb(var(--scada-bg));
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--scada-border));
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--scada-primary) / 0.55);
+}
+
+/* Wind Turbine Rotor Animation for Map Marker */
+@keyframes turbine-rotor-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.turbine-rotor-group {
+  transform-origin: 24px 21px;
+  transition: fill 250ms ease, stroke 250ms ease;
+}
+
+.turbine-rotor-running {
+  animation: turbine-rotor-spin 2.6s linear infinite;
+}
+
+.turbine-rotor-stopped {
+  animation: none;
+}
+
+.turbine-part-transition {
+  transition: fill 250ms ease, stroke 250ms ease, color 250ms ease, background-color 250ms ease, border-color 250ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turbine-rotor-running {
+    animation: none !important;
+  }
+  .scada-panel-interactive:hover {
+    transform: none !important;
+  }
+  * {
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Leaflet Dark Futuristic Green Overrides */
+.leaflet-container {
+  background: rgb(var(--scada-secondary)) !important;
+  font-family: 'Inter', system-ui, sans-serif !important;
+  z-index: 10;
+}
+
+.dark .leaflet-tile-pane {
+  filter: brightness(0.74) contrast(1.08) saturate(0.84) hue-rotate(-8deg);
+}
+
+.leaflet-popup-content-wrapper {
+  background: rgb(var(--scada-panel)) !important;
+  color: rgb(var(--scada-text)) !important;
+  border: 1px solid rgba(37, 66, 52, 0.95);
+  border-radius: 8px !important;
+  box-shadow:
+    0 14px 32px rgba(2, 10, 7, 0.65),
+    0 0 0 1px rgba(16, 185, 129, 0.14) !important;
+}
+
+.leaflet-popup-tip {
+  background: rgb(var(--scada-panel)) !important;
+  border: 1px solid rgb(var(--scada-border));
+}
+
+.leaflet-control-attribution {
+  background: rgb(var(--scada-secondary) / 0.88) !important;
+  color: rgb(var(--scada-muted)) !important;
+  font-size: 10px !important;
+}
+
+.leaflet-control-attribution a {
+  color: rgb(var(--scada-primary)) !important;
+}
+
+.leaflet-bar a {
+  background-color: rgb(var(--scada-panel)) !important;
+  color: rgb(var(--scada-text)) !important;
+  border-color: rgb(var(--scada-border)) !important;
+}
+
+.leaflet-bar a:hover {
+  background-color: rgb(var(--scada-panel-elevated)) !important;
+}
+
+.pltb-turbine-marker {
+  background: transparent !important;
+  border: none !important;
+}
+
+/* ==========================================================================
+   HAYANAKA AEROTECH — PREMIUM DARK FUTURISTIC GREEN SPLASH SCREEN ANIMATIONS
+   Pure GPU-composited transform & opacity keyframes + reduced-motion support
+   ========================================================================== */
+@keyframes splash-bg-fade {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes splash-aura-expand {
+  0% {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes splash-ambient-drift {
+  0%,
+  100% {
+    transform: translate3d(-3%, -2%, 0) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(3%, 2%, 0) scale(1.08);
+    opacity: 0.95;
+  }
+}
+
+@keyframes splash-logo-reveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.84) translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes splash-logo-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.035);
+  }
+}
+
+@keyframes splash-light-sheen {
+  0% {
+    transform: translate3d(-160%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(240%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+@keyframes splash-text-up {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes splash-beam-slide {
+  0% {
+    transform: translate3d(-115%, 0, 0);
+  }
+  100% {
+    transform: translate3d(235%, 0, 0);
+  }
+}
+
+@keyframes splash-ring-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes splash-ring-spin-reverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes splash-particle-float {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.75);
+  }
+  35% {
+    opacity: 0.75;
+  }
+  75% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -32px, 0) scale(1.12);
+  }
+}
+
+.splash-animate-bg {
+  animation: splash-bg-fade 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.splash-animate-aura {
+  animation: splash-aura-expand 950ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+}
+
+.splash-animate-ambient {
+  animation: splash-ambient-drift 7.5s ease-in-out infinite;
+}
+
+.splash-animate-logo-in {
+  animation: splash-logo-reveal 820ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
+}
+
+.splash-animate-breathe {
+  animation: splash-logo-breathe 4s ease-in-out 1000ms infinite;
+}
+
+.splash-animate-sheen {
+  animation: splash-light-sheen 1350ms cubic-bezier(0.22, 1, 0.36, 1) 480ms 1 both;
+}
+
+.splash-animate-brand {
+  animation: splash-text-up 580ms cubic-bezier(0.16, 1, 0.3, 1) 520ms both;
+}
+
+.splash-animate-loader {
+  animation: splash-text-up 540ms cubic-bezier(0.16, 1, 0.3, 1) 760ms both;
+}
+
+.splash-animate-beam {
+  animation: splash-beam-slide 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.splash-ring-cw {
+  animation: splash-ring-spin 26s linear infinite;
+}
+
+.splash-ring-ccw {
+  animation: splash-ring-spin-reverse 36s linear infinite;
+}
+
+.splash-particle {
+  animation: splash-particle-float var(--dur, 4.2s) ease-in-out var(--delay, 0s) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-animate-bg,
+  .splash-animate-aura,
+  .splash-animate-ambient,
+  .splash-animate-logo-in,
+  .splash-animate-breathe,
+  .splash-animate-sheen,
+  .splash-animate-brand,
+  .splash-animate-loader,
+  .splash-animate-beam,
+  .splash-ring-cw,
+  .splash-ring-ccw,
+  .splash-particle {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .splash-animate-sheen {
+    opacity: 0 !important;
+  }
+}
