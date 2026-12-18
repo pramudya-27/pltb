@@ -3,18 +3,18 @@ import { createClient } from "@supabase/supabase-js";
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabasePublishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
-if (!supabaseUrl || !supabasePublishableKey) {
-  throw new Error("Konfigurasi Supabase belum lengkap.");
-}
+export const isSupabaseConfigured = Boolean(supabaseUrl && supabasePublishableKey);
 
+// Hindari throw di level top-level agar UI & Splash Screen tetap tampil dan dapat menampilkan
+// pesan konfigurasi yang jelas apabila Environment Variables (mis. di Netlify) belum diisi.
 export const supabase = createClient(
-  supabaseUrl,
-  supabasePublishableKey,
+  supabaseUrl || "https://placeholder-missing-env.supabase.co",
+  supabasePublishableKey || "placeholder-missing-publishable-key",
   {
     auth: {
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: true,
+      persistSession: isSupabaseConfigured,
+      autoRefreshToken: isSupabaseConfigured,
+      detectSessionInUrl: isSupabaseConfigured,
     },
   }
 );

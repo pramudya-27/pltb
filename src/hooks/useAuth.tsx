@@ -1,6 +1,6 @@
 import * as React from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { supabase } from '@/lib/supabase';
+import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import {
   fetchUserProfile,
   loginWithUsernameOrEmail,
@@ -70,6 +70,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     let active = true;
 
     async function initAuth() {
+      if (!isSupabaseConfigured) {
+        if (active) {
+          setAuthError(
+            'Konfigurasi Supabase belum lengkap: tambahkan VITE_SUPABASE_URL dan VITE_SUPABASE_PUBLISHABLE_KEY di Environment Variables lalu deploy ulang.'
+          );
+          setIsLoading(false);
+        }
+        return;
+      }
+
       try {
         const result = await Promise.race([
           supabase.auth.getSession(),
