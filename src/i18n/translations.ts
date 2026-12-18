@@ -18,12 +18,59 @@ export interface Translations {
     DEMO: string;
     LAST_DATA: string;
     INFO: string;
+    ADMIN: string;
+    USER: string;
+    INACTIVE: string;
+    CONNECTED: string;
+    DISCONNECTED: string;
   };
   scenarios: {
     NORMAL: string;
     INA219_ERROR: string;
     GPS_NO_FIX: string;
     OFFLINE: string;
+  };
+  auth: {
+    loginHeading: string;
+    loginSubheading: string;
+    registerHeading: string;
+    registerSubheading: string;
+    loginTab: string;
+    registerTab: string;
+    identifierLabel: string;
+    identifierPlaceholder: string;
+    passwordLabel: string;
+    passwordPlaceholder: string;
+    confirmPasswordLabel: string;
+    confirmPasswordPlaceholder: string;
+    fullNameLabel: string;
+    fullNamePlaceholder: string;
+    usernameLabel: string;
+    usernamePlaceholder: string;
+    emailLabel: string;
+    emailPlaceholder: string;
+    loginButton: string;
+    loggingIn: string;
+    registerButton: string;
+    registering: string;
+    togglePasswordVisibility: string;
+    fillLoginFieldsError: string;
+    fillRegisterFieldsError: string;
+    passwordMinLengthError: string;
+    passwordMismatchError: string;
+    loginFailed: string;
+    registerFailed: string;
+    registerSuccessReady: string;
+    registerSuccessVerifyEmail: string;
+    logout: string;
+    roleAdmin: string;
+    roleUser: string;
+    forcePasswordTitle: string;
+    forcePasswordDesc: string;
+    newPasswordLabel: string;
+    saveNewPassword: string;
+    savingPassword: string;
+    changePasswordFailed: string;
   };
   nav: {
     hmiModules: string;
@@ -43,6 +90,8 @@ export interface Translations {
       '/': { label: string; shortLabel: string; description: string };
       '/energy': { label: string; shortLabel: string; description: string };
       '/gps': { label: string; shortLabel: string; description: string };
+      '/history': { label: string; shortLabel: string; description: string };
+      '/users': { label: string; shortLabel: string; description: string };
     };
   };
   topbar: {
@@ -58,8 +107,11 @@ export interface Translations {
     refreshTooltip: string;
     toggleThemeTooltip: (nextTheme: 'light' | 'dark') => string;
     operatorTitle: string;
-    backendOk: string;
-    backendDown: string;
+    mqttConnected: string;
+    mqttConnecting: string;
+    mqttDisconnected: string;
+    reconnectMqttTooltip: string;
+    logoutTooltip: string;
     switchLanguage: string;
     languageLabel: string;
     dataSourceLabel: string;
@@ -77,6 +129,7 @@ export interface Translations {
     lastDataReceived: string;
     neverReceived: string;
     refreshData: string;
+    openHistory: string;
     lastDataRetainedBanner: string;
     waitingHardwareTitle: string;
     waitingHardwareDesc: string;
@@ -173,10 +226,12 @@ export interface Translations {
     subtitleHardware: string;
     subtitleDemo: string;
     exportCsv: string;
+    refreshHistory: string;
     recordsCount: (n: number) => string;
     searchPlaceholder: string;
     statusAll: string;
     rangeAll: string;
+    range7d: string;
     dateFromAria: string;
     dateToAria: string;
     resetFilters: string;
@@ -186,11 +241,15 @@ export interface Translations {
     colPower: string;
     colLatitude: string;
     colLongitude: string;
+    colSatellites: string;
     colStatus: string;
     noMatchingTitle: string;
     noMatchingDesc: string;
     emptyHardwareTitle: string;
     emptyHardwareDesc: string;
+    supabaseUnavailableTitle: string;
+    supabaseUnavailableDesc: string;
+    gpsSummaryTitle: string;
     showingRange: (start: number, end: number, total: number) => string;
     perPage: (n: number) => string;
     pageOf: (page: number, totalPages: number) => string;
@@ -198,6 +257,41 @@ export interface Translations {
     nextPage: string;
     sensorMissing: string;
     gpsNoFixCell: string;
+  };
+  users: {
+    heading: string;
+    subtitle: string;
+    refresh: string;
+    searchPlaceholder: string;
+    roleFilterAll: string;
+    totalCount: (n: number) => string;
+    colNo: string;
+    colFullName: string;
+    colUsername: string;
+    colEmail: string;
+    colRole: string;
+    colStatus: string;
+    colRegisteredAt: string;
+    colAction: string;
+    makeAdmin: string;
+    makeUser: string;
+    activate: string;
+    deactivate: string;
+    deleteUser: string;
+    selfTag: string;
+    lastAdminNotice: string;
+    confirmTitleRole: string;
+    confirmDescRole: (username: string, nextRole: string) => string;
+    confirmTitleStatus: string;
+    confirmDescStatus: (username: string, active: boolean) => string;
+    confirmTitleDelete: string;
+    confirmDescDelete: (username: string) => string;
+    confirmCancel: string;
+    confirmProceed: string;
+    processing: string;
+    emptyTitle: string;
+    emptyDesc: string;
+    loadErrorTitle: string;
   };
 }
 
@@ -220,12 +314,60 @@ export const translations: Record<Language, Translations> = {
       DEMO: 'DEMO',
       LAST_DATA: 'DATA TERAKHIR',
       INFO: 'INFO',
+      ADMIN: 'ADMIN',
+      USER: 'USER',
+      INACTIVE: 'NONAKTIF',
+      CONNECTED: 'MQTT AKTIF',
+      DISCONNECTED: 'MQTT PUTUS',
     },
     scenarios: {
       NORMAL: 'Normal',
       INA219_ERROR: 'INA219 Error',
       GPS_NO_FIX: 'GPS No Fix',
       OFFLINE: 'Offline',
+    },
+    auth: {
+      loginHeading: 'Masuk ke Sistem Monitoring',
+      loginSubheading: 'Gunakan username atau email akun Anda',
+      registerHeading: 'Daftar Akun Pengguna',
+      registerSubheading: 'Akun baru otomatis terdaftar sebagai User',
+      loginTab: 'Masuk',
+      registerTab: 'Daftar',
+      identifierLabel: 'Username atau Email',
+      identifierPlaceholder: 'contoh: admin atau user@domain.com',
+      passwordLabel: 'Kata Sandi',
+      passwordPlaceholder: 'Minimal 8 karakter',
+      confirmPasswordLabel: 'Konfirmasi Kata Sandi',
+      confirmPasswordPlaceholder: 'Ulangi kata sandi',
+      fullNameLabel: 'Nama Lengkap',
+      fullNamePlaceholder: 'Nama lengkap pengguna',
+      usernameLabel: 'Username',
+      usernamePlaceholder: 'huruf kecil/angka, tanpa spasi',
+      emailLabel: 'Email',
+      emailPlaceholder: 'nama@email.com',
+      loginButton: 'Masuk',
+      loggingIn: 'Memverifikasi...',
+      registerButton: 'Daftar Akun',
+      registering: 'Mendaftarkan...',
+      togglePasswordVisibility: 'Tampilkan atau sembunyikan kata sandi',
+      fillLoginFieldsError: 'Username/Email dan kata sandi wajib diisi.',
+      fillRegisterFieldsError: 'Seluruh kolom pendaftaran wajib diisi.',
+      passwordMinLengthError: 'Kata sandi minimal 8 karakter.',
+      passwordMismatchError: 'Konfirmasi kata sandi tidak cocok.',
+      loginFailed: 'Gagal masuk. Periksa kembali kredensial Anda.',
+      registerFailed: 'Pendaftaran gagal.',
+      registerSuccessReady: 'Pendaftaran berhasil! Silakan masuk melalui tab Masuk.',
+      registerSuccessVerifyEmail: 'Pendaftaran berhasil! Periksa email Anda untuk verifikasi sebelum masuk.',
+      logout: 'Keluar',
+      roleAdmin: 'ADMIN',
+      roleUser: 'USER',
+      forcePasswordTitle: 'Ganti Kata Sandi Awal Admin',
+      forcePasswordDesc:
+        'Demi keamanan, akun Admin default wajib mengganti kata sandi setelah login pertama.',
+      newPasswordLabel: 'Kata Sandi Baru',
+      saveNewPassword: 'Simpan Kata Sandi Baru',
+      savingPassword: 'Menyimpan...',
+      changePasswordFailed: 'Gagal memperbarui kata sandi.',
     },
     nav: {
       hmiModules: 'MENU',
@@ -234,7 +376,7 @@ export const translations: Record<Language, Translations> = {
       openMenu: 'Buka menu navigasi',
       closeMenu: 'Tutup menu navigasi',
       source: 'Sumber',
-      hardwareSource: 'ESP32-C3',
+      hardwareSource: 'MQTT Broker',
       demoSource: 'Simulasi Demo',
       statusLabel: 'Status ESP32',
       telemetryFeed: 'Sumber Data',
@@ -245,35 +387,48 @@ export const translations: Record<Language, Translations> = {
         '/': {
           label: 'Ringkasan',
           shortLabel: 'Ringkasan',
-          description: 'Status perangkat, generator, GPS, dan riwayat pengukuran',
+          description: 'Status perangkat, generator, dan koordinat terkini',
         },
         '/energy': {
           label: 'Monitoring Energi',
           shortLabel: 'Energi',
-          description: 'Grafik tegangan, arus, dan daya generator',
+          description: 'Grafik realtime tegangan, arus, dan daya generator',
         },
         '/gps': {
           label: 'Pelacakan GPS',
           shortLabel: 'GPS',
           description: 'Koordinat lokasi, satelit, dan status turbin',
         },
+        '/history': {
+          label: 'Data Historis',
+          shortLabel: 'Historis',
+          description: 'Arsip pengukuran & GPS dari Supabase (khusus Admin)',
+        },
+        '/users': {
+          label: 'Manajemen Pengguna',
+          shortLabel: 'Pengguna',
+          description: 'Kelola akun, status aktif, dan role Admin/User',
+        },
       },
     },
     topbar: {
       modeHardware: 'Perangkat',
       modeDemo: 'Demo',
-      hardwareRibbonError: 'Koneksi ke server API terputus.',
+      hardwareRibbonError: 'Koneksi broker MQTT terputus. Mencoba menyambung ulang...',
       demoRibbon: 'Mode Demo aktif (data simulasi).',
       scenarioPrefix: 'Skenario',
       live: 'LIVE',
       paused: 'JEDA',
       pauseTooltip: 'Jeda simulasi',
       resumeTooltip: 'Lanjutkan simulasi',
-      refreshTooltip: 'Muat ulang data',
+      refreshTooltip: 'Sambungkan ulang MQTT',
       toggleThemeTooltip: (next) => (next === 'light' ? 'Tema terang' : 'Tema gelap'),
       operatorTitle: 'ESP32-C3',
-      backendOk: 'API Aktif',
-      backendDown: 'API Terputus',
+      mqttConnected: 'MQTT Terhubung',
+      mqttConnecting: 'Menghubungkan MQTT...',
+      mqttDisconnected: 'MQTT Terputus',
+      reconnectMqttTooltip: 'Sambungkan ulang ke broker MQTT',
+      logoutTooltip: 'Keluar dari sesi',
       switchLanguage: 'Bahasa',
       languageLabel: 'Pilih bahasa',
       dataSourceLabel: 'Sumber Data',
@@ -290,10 +445,11 @@ export const translations: Record<Language, Translations> = {
       heading: 'Ringkasan PLTB',
       lastDataReceived: 'Pembaruan terakhir',
       neverReceived: 'Belum ada data',
-      refreshData: 'Sinkronkan',
+      refreshData: 'Sambung MQTT',
+      openHistory: 'Buka Data Historis',
       lastDataRetainedBanner: 'Perangkat ESP32-C3 offline. Menampilkan data terakhir yang diterima.',
-      waitingHardwareTitle: 'Menunggu data dari ESP32-C3',
-      waitingHardwareDesc: 'Perangkat belum mengirimkan data pengukuran.',
+      waitingHardwareTitle: 'Menunggu data MQTT dari ESP32-C3',
+      waitingHardwareDesc: 'Terhubung ke broker MQTT — belum ada paket masuk dari perangkat.',
       ina219FailureBanner: 'Sensor INA219 gagal terbaca. Nilai tegangan, arus, dan daya tidak tersedia.',
       voltageLabel: 'Tegangan Generator',
       voltageSub: 'INA219 · Volt (V)',
@@ -315,11 +471,11 @@ export const translations: Record<Language, Translations> = {
       lastLocationNoFix: 'Koordinat terakhir (GPS belum FIX)',
       lastLocationNone: 'Belum ada koordinat',
       lastUpdatedLabel: 'Waktu Terakhir',
-      storedRecordsLabel: 'Total Rekaman',
+      storedRecordsLabel: 'Sampel Sesi',
     },
     energy: {
       heading: 'Monitoring Energi',
-      subtitle: 'Grafik pengukuran tegangan, arus, dan daya generator.',
+      subtitle: 'Grafik realtime tegangan, arus, dan daya generator dari MQTT.',
       timeRangeLabel: 'Periode',
       ranges: {
         '15m': '15 Menit',
@@ -342,7 +498,7 @@ export const translations: Record<Language, Translations> = {
       statMax: 'Maksimum',
       samplesCount: (n) => `${n} data`,
       noDataInRange: 'Belum ada data pada periode ini.',
-      noDataHintHardware: 'Grafik akan terisi otomatis saat data masuk dari ESP32-C3.',
+      noDataHintHardware: 'Grafik terisi otomatis saat data masuk melalui MQTT.',
       noDataHintDemo: 'Pilih periode lain atau lanjutkan simulasi.',
       axisTime: 'Waktu',
     },
@@ -359,7 +515,7 @@ export const translations: Record<Language, Translations> = {
       lastFixTime: 'FIX Terakhir',
       recenter: 'Pusatkan',
       mapTitle: 'Peta Lokasi PLTB',
-      mapHardwareDesc: 'Posisi perangkat PLTB berdasarkan koordinat GPS.',
+      mapHardwareDesc: 'Posisi perangkat PLTB berdasarkan koordinat GPS MQTT.',
       mapDemoDesc: 'Posisi referensi pada mode demo.',
       noFixBannerTitle: 'GPS Belum FIX',
       noFixBannerDesc: 'Menampilkan koordinat terakhir yang pernah diterima.',
@@ -383,14 +539,16 @@ export const translations: Record<Language, Translations> = {
       popupDefaultPosNote: 'Perangkat belum terdeteksi.',
     },
     history: {
-      title: 'Data Historis',
-      subtitleHardware: 'Riwayat pengukuran tegangan, arus, daya, dan lokasi GPS.',
+      title: 'Data Historis (Khusus Admin)',
+      subtitleHardware: 'Riwayat tegangan, arus, daya, dan GPS dari Supabase PostgreSQL.',
       subtitleDemo: 'Riwayat pengukuran mode demo.',
       exportCsv: 'Ekspor CSV',
+      refreshHistory: 'Muat Ulang',
       recordsCount: (n) => `${n} data`,
-      searchPlaceholder: 'Cari waktu, tegangan, arus, daya, koordinat...',
+      searchPlaceholder: 'Cari perangkat, status, waktu...',
       statusAll: 'Semua Status',
       rangeAll: 'Semua',
+      range7d: '7 Hari',
       dateFromAria: 'Dari tanggal',
       dateToAria: 'Sampai tanggal',
       resetFilters: 'Reset',
@@ -400,11 +558,15 @@ export const translations: Record<Language, Translations> = {
       colPower: 'Daya (W)',
       colLatitude: 'Latitude',
       colLongitude: 'Longitude',
+      colSatellites: 'Satelit',
       colStatus: 'Status',
       noMatchingTitle: 'Data tidak ditemukan',
       noMatchingDesc: 'Ubah kata kunci pencarian atau filter periode.',
-      emptyHardwareTitle: 'Belum ada data historis',
-      emptyHardwareDesc: 'Data pengukuran dari ESP32-C3 akan tercatat otomatis di sini.',
+      emptyHardwareTitle: 'Belum ada data historis di Supabase',
+      emptyHardwareDesc: 'Data akan muncul setelah bridge MQTT menyimpan telemetri ke tabel monitoring_data.',
+      supabaseUnavailableTitle: 'Koneksi Supabase Historical Data belum siap',
+      supabaseUnavailableDesc: 'Pastikan SQL migration telah dijalankan. Tampilan realtime MQTT tetap berjalan normal.',
+      gpsSummaryTitle: 'Ringkasan Lokasi GPS Historis Terakhir',
       showingRange: (start, end, total) => `${start}–${end} dari ${total}`,
       perPage: (n) => `${n} / hal`,
       pageOf: (page, totalPages) => `${page} / ${totalPages}`,
@@ -412,6 +574,46 @@ export const translations: Record<Language, Translations> = {
       nextPage: 'Berikutnya',
       sensorMissing: 'N/A',
       gpsNoFixCell: 'NO FIX',
+    },
+    users: {
+      heading: 'Manajemen Pengguna',
+      subtitle: 'Kelola akun Admin dan User, aktivasi akses, serta penghapusan akun.',
+      refresh: 'Muat Ulang',
+      searchPlaceholder: 'Cari nama, username, atau email...',
+      roleFilterAll: 'Semua Role',
+      totalCount: (n) => `${n} akun`,
+      colNo: 'No',
+      colFullName: 'Nama Lengkap',
+      colUsername: 'Username',
+      colEmail: 'Email',
+      colRole: 'Role',
+      colStatus: 'Status Akun',
+      colRegisteredAt: 'Tanggal Registrasi',
+      colAction: 'Aksi',
+      makeAdmin: 'Jadikan Admin',
+      makeUser: 'Jadikan User',
+      activate: 'Aktifkan',
+      deactivate: 'Nonaktifkan',
+      deleteUser: 'Hapus',
+      selfTag: 'Anda',
+      lastAdminNotice: 'Admin aktif terakhir dilindungi dan tidak dapat dihapus, dinonaktifkan, atau diturunkan.',
+      confirmTitleRole: 'Konfirmasi Perubahan Role',
+      confirmDescRole: (username, nextRole) =>
+        `Ubah role akun "${username}" menjadi ${nextRole.toUpperCase()}?`,
+      confirmTitleStatus: 'Konfirmasi Status Akun',
+      confirmDescStatus: (username, active) =>
+        active
+          ? `Aktifkan kembali akun "${username}" agar dapat login?`
+          : `Nonaktifkan akun "${username}"? Pengguna tidak akan bisa masuk ke sistem.`,
+      confirmTitleDelete: 'Konfirmasi Hapus Akun',
+      confirmDescDelete: (username) =>
+        `Hapus permanen akun "${username}" dari sistem autentikasi dan database? Tindakan ini tidak dapat dibatalkan.`,
+      confirmCancel: 'Batal',
+      confirmProceed: 'Ya, Lanjutkan',
+      processing: 'Memproses...',
+      emptyTitle: 'Tidak ada akun ditemukan',
+      emptyDesc: 'Belum ada pengguna yang cocok dengan filter pencarian.',
+      loadErrorTitle: 'Gagal memuat daftar akun',
     },
   },
 
@@ -433,12 +635,60 @@ export const translations: Record<Language, Translations> = {
       DEMO: 'DEMO',
       LAST_DATA: 'LAST DATA',
       INFO: 'INFO',
+      ADMIN: 'ADMIN',
+      USER: 'USER',
+      INACTIVE: 'INACTIVE',
+      CONNECTED: 'MQTT LIVE',
+      DISCONNECTED: 'MQTT DOWN',
     },
     scenarios: {
       NORMAL: 'Normal',
       INA219_ERROR: 'INA219 Error',
       GPS_NO_FIX: 'GPS No Fix',
       OFFLINE: 'Offline',
+    },
+    auth: {
+      loginHeading: 'Sign In to Monitoring',
+      loginSubheading: 'Enter your account username or email',
+      registerHeading: 'Create User Account',
+      registerSubheading: 'Public registration creates a standard User account',
+      loginTab: 'Sign In',
+      registerTab: 'Register',
+      identifierLabel: 'Username or Email',
+      identifierPlaceholder: 'e.g. admin or user@domain.com',
+      passwordLabel: 'Password',
+      passwordPlaceholder: 'Minimum 8 characters',
+      confirmPasswordLabel: 'Confirm Password',
+      confirmPasswordPlaceholder: 'Repeat password',
+      fullNameLabel: 'Full Name',
+      fullNamePlaceholder: 'Your full name',
+      usernameLabel: 'Username',
+      usernamePlaceholder: 'lowercase letters/numbers, no spaces',
+      emailLabel: 'Email',
+      emailPlaceholder: 'name@email.com',
+      loginButton: 'Sign In',
+      loggingIn: 'Verifying...',
+      registerButton: 'Register',
+      registering: 'Creating account...',
+      togglePasswordVisibility: 'Toggle password visibility',
+      fillLoginFieldsError: 'Username/Email and password are required.',
+      fillRegisterFieldsError: 'All registration fields are required.',
+      passwordMinLengthError: 'Password must be at least 8 characters.',
+      passwordMismatchError: 'Passwords do not match.',
+      loginFailed: 'Sign in failed. Please verify your credentials.',
+      registerFailed: 'Registration failed.',
+      registerSuccessReady: 'Registration succeeded! Please sign in via the Sign In tab.',
+      registerSuccessVerifyEmail: 'Registration succeeded! Please verify your email before signing in.',
+      logout: 'Logout',
+      roleAdmin: 'ADMIN',
+      roleUser: 'USER',
+      forcePasswordTitle: 'Update Initial Admin Password',
+      forcePasswordDesc:
+        'For security, the default Admin account must change its initial password after first login.',
+      newPasswordLabel: 'New Password',
+      saveNewPassword: 'Save New Password',
+      savingPassword: 'Saving...',
+      changePasswordFailed: 'Failed to update password.',
     },
     nav: {
       hmiModules: 'MENU',
@@ -447,7 +697,7 @@ export const translations: Record<Language, Translations> = {
       openMenu: 'Open navigation menu',
       closeMenu: 'Close navigation menu',
       source: 'Source',
-      hardwareSource: 'ESP32-C3',
+      hardwareSource: 'MQTT Broker',
       demoSource: 'Demo Mode',
       statusLabel: 'ESP32 Status',
       telemetryFeed: 'Data Source',
@@ -458,35 +708,48 @@ export const translations: Record<Language, Translations> = {
         '/': {
           label: 'Overview',
           shortLabel: 'Overview',
-          description: 'Device status, generator readings, GPS, and history',
+          description: 'Device status, generator readings, and latest position',
         },
         '/energy': {
           label: 'Energy Monitoring',
           shortLabel: 'Energy',
-          description: 'Generator voltage, current, and power charts',
+          description: 'Real-time generator voltage, current, and power charts',
         },
         '/gps': {
           label: 'GPS Tracking',
           shortLabel: 'GPS',
           description: 'Coordinates, satellites, and turbine position',
         },
+        '/history': {
+          label: 'Historical Data',
+          shortLabel: 'History',
+          description: 'Archived measurements & GPS from Supabase (Admin only)',
+        },
+        '/users': {
+          label: 'User Management',
+          shortLabel: 'Users',
+          description: 'Manage accounts, active status, and Admin/User roles',
+        },
       },
     },
     topbar: {
       modeHardware: 'Device',
       modeDemo: 'Demo',
-      hardwareRibbonError: 'API server connection lost.',
+      hardwareRibbonError: 'MQTT broker disconnected. Reconnecting...',
       demoRibbon: 'Demo mode active (simulated data).',
       scenarioPrefix: 'Scenario',
       live: 'LIVE',
       paused: 'PAUSED',
       pauseTooltip: 'Pause simulation',
       resumeTooltip: 'Resume simulation',
-      refreshTooltip: 'Refresh data',
+      refreshTooltip: 'Reconnect MQTT',
       toggleThemeTooltip: (next) => (next === 'light' ? 'Light theme' : 'Dark theme'),
       operatorTitle: 'ESP32-C3',
-      backendOk: 'API Connected',
-      backendDown: 'API Disconnected',
+      mqttConnected: 'MQTT Connected',
+      mqttConnecting: 'Connecting MQTT...',
+      mqttDisconnected: 'MQTT Disconnected',
+      reconnectMqttTooltip: 'Reconnect to MQTT broker',
+      logoutTooltip: 'Sign out of session',
       switchLanguage: 'Language',
       languageLabel: 'Select language',
       dataSourceLabel: 'Data Source',
@@ -503,10 +766,11 @@ export const translations: Record<Language, Translations> = {
       heading: 'PLTB Overview',
       lastDataReceived: 'Last update',
       neverReceived: 'No data yet',
-      refreshData: 'Sync',
+      refreshData: 'Reconnect MQTT',
+      openHistory: 'Open Historical Data',
       lastDataRetainedBanner: 'ESP32-C3 is offline. Showing the last received readings.',
-      waitingHardwareTitle: 'Waiting for ESP32-C3 data',
-      waitingHardwareDesc: 'No measurements received from the device yet.',
+      waitingHardwareTitle: 'Waiting for ESP32-C3 MQTT data',
+      waitingHardwareDesc: 'Connected to MQTT broker — awaiting device telemetry.',
       ina219FailureBanner: 'INA219 sensor error. Voltage, current, and power readings unavailable.',
       voltageLabel: 'Generator Voltage',
       voltageSub: 'INA219 · Volts (V)',
@@ -528,11 +792,11 @@ export const translations: Record<Language, Translations> = {
       lastLocationNoFix: 'Last known (GPS no fix)',
       lastLocationNone: 'No coordinates yet',
       lastUpdatedLabel: 'Last Update',
-      storedRecordsLabel: 'Total Records',
+      storedRecordsLabel: 'Session Samples',
     },
     energy: {
       heading: 'Energy Monitoring',
-      subtitle: 'Generator voltage, current, and power over time.',
+      subtitle: 'Real-time generator voltage, current, and power via MQTT.',
       timeRangeLabel: 'Range',
       ranges: {
         '15m': '15 Min',
@@ -555,7 +819,7 @@ export const translations: Record<Language, Translations> = {
       statMax: 'Maximum',
       samplesCount: (n) => `${n} samples`,
       noDataInRange: 'No data in this range.',
-      noDataHintHardware: 'Charts update automatically when ESP32-C3 sends readings.',
+      noDataHintHardware: 'Charts populate automatically as MQTT telemetry arrives.',
       noDataHintDemo: 'Select another range or resume simulation.',
       axisTime: 'Time',
     },
@@ -572,7 +836,7 @@ export const translations: Record<Language, Translations> = {
       lastFixTime: 'Last FIX',
       recenter: 'Recenter',
       mapTitle: 'PLTB Location Map',
-      mapHardwareDesc: 'Device position from GPS coordinates.',
+      mapHardwareDesc: 'Device position from live MQTT GPS coordinates.',
       mapDemoDesc: 'Reference position in demo mode.',
       noFixBannerTitle: 'GPS No Fix',
       noFixBannerDesc: 'Showing the last received valid coordinates.',
@@ -596,28 +860,34 @@ export const translations: Record<Language, Translations> = {
       popupDefaultPosNote: 'Device not detected.',
     },
     history: {
-      title: 'Historical Data',
-      subtitleHardware: 'Recorded voltage, current, power, and GPS measurements.',
+      title: 'Historical Data (Admin Only)',
+      subtitleHardware: 'Voltage, current, power, and GPS archive stored in Supabase PostgreSQL.',
       subtitleDemo: 'Demo mode measurement log.',
       exportCsv: 'Export CSV',
+      refreshHistory: 'Refresh',
       recordsCount: (n) => `${n} rows`,
-      searchPlaceholder: 'Search time, voltage, current, power, coordinates...',
+      searchPlaceholder: 'Search device, status, timestamp...',
       statusAll: 'All Status',
       rangeAll: 'All',
+      range7d: '7 Days',
       dateFromAria: 'From date',
       dateToAria: 'To date',
       resetFilters: 'Reset',
-      colTime: 'Time',
+      colTime: 'Timestamp',
       colVoltage: 'Voltage (V)',
       colCurrent: 'Current (A)',
       colPower: 'Power (W)',
       colLatitude: 'Latitude',
       colLongitude: 'Longitude',
+      colSatellites: 'Satellites',
       colStatus: 'Status',
       noMatchingTitle: 'No matching records',
       noMatchingDesc: 'Adjust your search query or filters.',
-      emptyHardwareTitle: 'No historical records yet',
-      emptyHardwareDesc: 'Measurements from ESP32-C3 will appear here automatically.',
+      emptyHardwareTitle: 'No historical records in Supabase yet',
+      emptyHardwareDesc: 'Rows will appear once the MQTT bridge persists telemetry to monitoring_data.',
+      supabaseUnavailableTitle: 'Supabase Historical Data unavailable',
+      supabaseUnavailableDesc: 'Ensure the SQL migration has been applied. Real-time MQTT monitoring continues normally.',
+      gpsSummaryTitle: 'Latest Historical GPS Location',
       showingRange: (start, end, total) => `${start}–${end} of ${total}`,
       perPage: (n) => `${n} / page`,
       pageOf: (page, totalPages) => `${page} / ${totalPages}`,
@@ -625,6 +895,46 @@ export const translations: Record<Language, Translations> = {
       nextPage: 'Next',
       sensorMissing: 'N/A',
       gpsNoFixCell: 'NO FIX',
+    },
+    users: {
+      heading: 'User Management',
+      subtitle: 'Manage Admin and User accounts, active access, and account deletion.',
+      refresh: 'Refresh',
+      searchPlaceholder: 'Search full name, username, or email...',
+      roleFilterAll: 'All Roles',
+      totalCount: (n) => `${n} accounts`,
+      colNo: 'No',
+      colFullName: 'Full Name',
+      colUsername: 'Username',
+      colEmail: 'Email',
+      colRole: 'Role',
+      colStatus: 'Account Status',
+      colRegisteredAt: 'Registered At',
+      colAction: 'Action',
+      makeAdmin: 'Make Admin',
+      makeUser: 'Make User',
+      activate: 'Activate',
+      deactivate: 'Deactivate',
+      deleteUser: 'Delete',
+      selfTag: 'You',
+      lastAdminNotice: 'The last active Admin is protected and cannot be deleted, deactivated, or demoted.',
+      confirmTitleRole: 'Confirm Role Change',
+      confirmDescRole: (username, nextRole) =>
+        `Change role of "${username}" to ${nextRole.toUpperCase()}?`,
+      confirmTitleStatus: 'Confirm Account Status',
+      confirmDescStatus: (username, active) =>
+        active
+          ? `Re-activate "${username}" so they can sign in?`
+          : `Deactivate "${username}"? They will no longer be able to sign in.`,
+      confirmTitleDelete: 'Confirm Account Deletion',
+      confirmDescDelete: (username) =>
+        `Permanently delete "${username}" from Auth and database? This action cannot be undone.`,
+      confirmCancel: 'Cancel',
+      confirmProceed: 'Confirm',
+      processing: 'Processing...',
+      emptyTitle: 'No accounts found',
+      emptyDesc: 'No users match the current search filter.',
+      loadErrorTitle: 'Failed to load accounts',
     },
   },
 };

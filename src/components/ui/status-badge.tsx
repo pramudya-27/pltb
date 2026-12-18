@@ -16,7 +16,12 @@ export type StatusBadgeValue =
   | 'HARDWARE'
   | 'DEMO'
   | 'LAST_DATA'
-  | 'INFO';
+  | 'INFO'
+  | 'ADMIN'
+  | 'USER'
+  | 'INACTIVE'
+  | 'CONNECTED'
+  | 'DISCONNECTED';
 
 interface StatusBadgeProps {
   status: StatusBadgeValue;
@@ -29,6 +34,10 @@ const STATUS_STYLE_MAP: Record<StatusBadgeValue, { container: string; dot: strin
   ONLINE: {
     container:
       'border-scada-bright/50 bg-scada-success/15 text-scada-bright shadow-[0_0_10px_rgba(16,185,129,0.22)]',
+    dot: 'bg-scada-bright',
+  },
+  CONNECTED: {
+    container: 'border-scada-bright/45 bg-scada-success/15 text-scada-bright',
     dot: 'bg-scada-bright',
   },
   ACTIVE: {
@@ -47,6 +56,15 @@ const STATUS_STYLE_MAP: Record<StatusBadgeValue, { container: string; dot: strin
     container:
       'border-scada-bright/50 bg-scada-primary/20 text-scada-bright shadow-[0_0_10px_rgba(16,185,129,0.2)]',
     dot: 'bg-scada-bright',
+  },
+  ADMIN: {
+    container:
+      'border-scada-bright/55 bg-scada-primary/20 text-scada-bright shadow-[0_0_10px_rgba(16,185,129,0.2)]',
+    dot: 'bg-scada-bright',
+  },
+  USER: {
+    container: 'border-scada-border bg-scada-secondary text-scada-text',
+    dot: 'bg-scada-muted',
   },
   WARNING: {
     container: 'border-scada-warning/45 bg-scada-warning/15 text-scada-warning',
@@ -68,8 +86,16 @@ const STATUS_STYLE_MAP: Record<StatusBadgeValue, { container: string; dot: strin
     container: 'border-scada-danger/50 bg-scada-danger/15 text-scada-danger',
     dot: 'bg-scada-danger',
   },
+  DISCONNECTED: {
+    container: 'border-scada-danger/45 bg-scada-danger/15 text-scada-danger',
+    dot: 'bg-scada-danger',
+  },
   ERROR: {
     container: 'border-scada-danger/50 bg-scada-danger/15 text-scada-danger',
+    dot: 'bg-scada-danger',
+  },
+  INACTIVE: {
+    container: 'border-scada-danger/40 bg-scada-danger/10 text-scada-danger',
     dot: 'bg-scada-danger',
   },
   UNKNOWN: {

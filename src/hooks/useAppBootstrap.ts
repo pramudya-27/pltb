@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useTelemetry } from '@/hooks/useTelemetry';
+import { useAuth } from '@/hooks/useAuth';
 
 export interface AppBootstrapState {
   isReady: boolean;
@@ -9,13 +9,12 @@ export interface AppBootstrapState {
 }
 
 /**
- * Coordinates genuine application initialization readiness:
- * waits for initial hardware API check (with safe non-blocking ceiling so a fresh
- * 0-record DB or offline backend still cleanly enters the dashboard) and font loading.
+ * Coordinates Splash Screen readiness with Auth session verification
+ * and web font loading (bounded timeout so the app never freezes).
  */
 export function useAppBootstrap(): AppBootstrapState {
-  const { refreshHardware } = useTelemetry();
-  const [isReady, setIsReady] = React.useState(false);
+  const { isLoading: authLoading } = useAuth();
+  const [fontsReady, setFontsReady] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [attempt, setAttempt] = React.useState(0);
   const [prefersReducedMotion, setPrefersReducedMotion] = React.useState<boolean>(() => {
@@ -41,7 +40,7 @@ export function useAppBootstrap(): AppBootstrapState {
     let cancelled = false;
     setError(null);
 
-    async function runBootstrapCheck() {
+    async function waitFonts() {
       try {
         if (typeof document !== 'undefined' && 'fonts' in document && document.fonts?.ready) {
           await Promise.race([
@@ -49,20 +48,17 @@ export function useAppBootstrap(): AppBootstrapState {
             new Promise<void>((resolve) => window.setTimeout(resolve, 850)),
           ]);
         }
-
         if (!cancelled) {
-          setIsReady(true);
+          setFontsReady(true);
         }
       } catch (err) {
         if (!cancelled) {
-          const message = err instanceof Error ? err.message : 'Unable to initialize monitoring runtime.';
-          setError(message);
-          setIsReady(false);
+          setError(err instanceof Error ? err.message : 'Unable to initialize UI fonts.');
         }
       }
     }
 
-    void runBootstrapCheck();
+    void waitFonts();
 
     return () => {
       cancelled = true;
@@ -71,12 +67,12 @@ export function useAppBootstrap(): AppBootstrapState {
 
   const retry = React.useCallback(() => {
     setError(null);
-    void refreshHardware();
+    setFontsReady(false);
     setAttempt((prev) => prev + 1);
-  }, [refreshHardware]);
+  }, []);
 
   return {
-    isReady,
+    isReady: fontsReady && !authLoading,
     error,
     prefersReducedMotion,
     retry,

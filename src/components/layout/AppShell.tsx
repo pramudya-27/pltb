@@ -11,11 +11,12 @@ import { StatusBadge } from '@/components/ui/status-badge';
 export const AppShell: React.FC = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
-  const { mode, backendConnected, backendError } = useTelemetry();
+  const { mode, mqttStatus } = useTelemetry();
   const { t } = useLanguage();
 
   const showDemoBanner = mode === 'DEMO';
-  const showApiErrorBanner = mode === 'HARDWARE' && !backendConnected && Boolean(backendError);
+  const showMqttErrorBanner =
+    mode === 'HARDWARE' && (mqttStatus === 'ERROR' || mqttStatus === 'DISCONNECTED');
 
   return (
     <div className="flex h-screen h-[100dvh] w-full overflow-hidden bg-scada-bg text-scada-text">
@@ -32,20 +33,21 @@ export const AppShell: React.FC = () => {
       <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <Topbar onOpenMobileMenu={() => setMobileMenuOpen(true)} sidebarCollapsed={sidebarCollapsed} />
 
-        {/* Slim Contextual Banner — ONLY shown when DEMO mode is active or API server is unreachable */}
-        {(showDemoBanner || showApiErrorBanner) && (
+        {(showDemoBanner || showMqttErrorBanner) && (
           <div
             className={
-              showApiErrorBanner
+              showMqttErrorBanner
                 ? 'shrink-0 border-b border-scada-danger/35 bg-scada-danger/10 px-3 py-1.5 sm:px-5 lg:px-6 flex items-center justify-between gap-2 text-[11px]'
                 : 'shrink-0 border-b border-scada-warning/30 bg-scada-warning/10 px-3 py-1.5 sm:px-5 lg:px-6 flex items-center justify-between gap-2 text-[11px]'
             }
           >
             <div className="flex items-center gap-2 min-w-0">
-              {showApiErrorBanner ? (
+              {showMqttErrorBanner ? (
                 <>
                   <WifiOff className="h-3.5 w-3.5 text-scada-danger shrink-0" />
-                  <span className="text-scada-danger font-medium truncate">{t.topbar.hardwareRibbonError}</span>
+                  <span className="text-scada-danger font-medium truncate">
+                    {t.topbar.hardwareRibbonError}
+                  </span>
                 </>
               ) : (
                 <>

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   Clock,
@@ -11,33 +12,33 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useTelemetry } from '@/hooks/useTelemetry';
+import { useAuth } from '@/hooks/useAuth';
 import { useClock } from '@/hooks/useClock';
 import { useLanguage } from '@/hooks/useLanguage';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { SummaryKpiGrid } from '@/components/dashboard/SummaryKpiGrid';
-import { HistoricalDataPanel } from '@/components/dashboard/HistoricalDataPanel';
 import {
   formatClockDate,
   formatDecimalCoordinate,
   formatRelativeTime,
   formatTimestamp,
 } from '@/utils/formatters';
-import { cn } from '@/utils/cn';
 
 export const Overview: React.FC = () => {
   const {
     mode,
+    mqttStatus,
     deviceId,
     esp32Status,
     systemStatus,
     latest,
     lastValidGps,
     totalRecords,
-    isLoadingHardware,
-    refreshHardware,
+    reconnectMqtt,
   } = useTelemetry();
+  const { isAdmin } = useAuth();
   const now = useClock();
   const { language, t } = useLanguage();
 
@@ -50,7 +51,6 @@ export const Overview: React.FC = () => {
   const displayLng = isLiveFix ? latest!.gps.longitude : lastValidGps?.longitude ?? null;
   const displayLocationTime = isLiveFix ? latest!.timestamp : lastValidGps?.timestamp ?? null;
 
-  // Avoid duplicate badges (e.g., OFFLINE + OFFLINE)
   const showSeparateSystemBadge =
     systemStatus !== 'OFFLINE' && systemStatus !== 'UNKNOWN' && systemStatus !== (esp32Status as string);
 
@@ -64,6 +64,9 @@ export const Overview: React.FC = () => {
               {t.overview.heading}
             </h2>
             <StatusBadge status={esp32Status} pulse={esp32Status === 'ONLINE'} />
+            {mode === 'HARDWARE' && (
+              <StatusBadge status={mqttStatus === 'CONNECTED' ? 'CONNECTED' : 'DISCONNECTED'} />
+            )}
             {showSeparateSystemBadge && <StatusBadge status={systemStatus} />}
             {esp32Status === 'OFFLINE' && latest && <StatusBadge status="LAST_DATA" />}
           </div>
@@ -83,17 +86,27 @@ export const Overview: React.FC = () => {
           </div>
         </div>
 
-        {mode === 'HARDWARE' && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void refreshHardware()}
-            className="gap-1.5 w-full sm:w-auto justify-center shrink-0"
-          >
-            <RefreshCw className={cn('h-3.5 w-3.5', isLoadingHardware && 'animate-spin text-scada-bright')} />
-            <span>{t.overview.refreshData}</span>
-          </Button>
-        )}
+        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0">
+          {isAdmin && (
+            <Button asChild variant="default" size="sm" className="gap-1.5 justify-center">
+              <Link to="/history">
+                <Database className="h-3.5 w-3.5" />
+                <span>{t.overview.openHistory}</span>
+              </Link>
+            </Button>
+          )}
+          {mode === 'HARDWARE' && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={reconnectMqtt}
+              className="gap-1.5 justify-center"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>{t.overview.refreshData}</span>
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Concise Status Alerts */}
@@ -174,7 +187,7 @@ export const Overview: React.FC = () => {
               </div>
             </div>
 
-            {/* Satellites & Record Count */}
+            {/* Satellites & Session Sample Count */}
             <div className="rounded-lg border border-scada-border/80 bg-scada-bg/55 p-3.5 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="scada-micro-label text-scada-muted">{t.overview.satellitesLabel}</span>
@@ -233,9 +246,6 @@ export const Overview: React.FC = () => {
           </div>
         </CardContent>
       </Card>
-
-      {/* Historical Data Table */}
-      <HistoricalDataPanel />
     </div>
   );
 };

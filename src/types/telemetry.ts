@@ -1,5 +1,12 @@
 export type DataSourceMode = 'HARDWARE' | 'DEMO';
 
+export type MqttConnectionStatus =
+  | 'CONNECTING'
+  | 'CONNECTED'
+  | 'RECONNECTING'
+  | 'DISCONNECTED'
+  | 'ERROR';
+
 export type Esp32ConnectionStatus = 'ONLINE' | 'OFFLINE' | 'UNKNOWN';
 
 export type SensorStatus = 'ACTIVE' | 'ERROR' | 'UNKNOWN';

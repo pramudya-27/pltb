@@ -1,20 +1,20 @@
 import * as React from 'react';
 import type {
-  BackendDeviceState,
   DataSourceMode,
   DemoScenario,
   Esp32ConnectionStatus,
   LastValidGps,
+  MqttConnectionStatus,
   SystemEvent,
   SystemHealthStatus,
   TelemetryRecord,
   TimeRange,
 } from '@/types/telemetry';
 import {
-  fetchHardwareHistory,
-  fetchLatestHardwareState,
-  subscribeHardwareStream,
-} from '@/services/hardwareTelemetryService';
+  DEFAULT_MQTT_BROKER_URL,
+  DEFAULT_MQTT_TOPIC,
+  subscribeMqttTelemetry,
+} from '@/services/mqttTelemetryService';
 import {
   extractLastValidGps,
   filterRecordsByTimeRange,
@@ -26,7 +26,14 @@ interface TelemetryContextValue {
   mode: DataSourceMode;
   setMode: (mode: DataSourceMode) => void;
 
-  // Active mode unified readouts (strictly isolated per mode)
+  // Real-time MQTT connection metadata
+  mqttStatus: MqttConnectionStatus;
+  mqttError: string | null;
+  mqttBrokerUrl: string;
+  mqttTopic: string;
+  reconnectMqtt: () => void;
+
+  // Active mode unified readouts (isolated per mode)
   deviceId: string;
   esp32Status: Esp32ConnectionStatus;
   systemStatus: SystemHealthStatus;
@@ -37,13 +44,7 @@ interface TelemetryContextValue {
   offlineTimeoutMs: number;
   getHistoryForRange: (range: TimeRange | 'all') => TelemetryRecord[];
 
-  // Backend connectivity (Hardware mode)
-  backendConnected: boolean;
-  backendError: string | null;
-  isLoadingHardware: boolean;
-  refreshHardware: () => Promise<void>;
-
-  // Isolated DEMO controls (never mutate hardware state or DB)
+  // Isolated DEMO controls
   demoScenario: DemoScenario;
   setDemoScenario: (scenario: DemoScenario) => void;
   isDemoStreaming: boolean;
@@ -58,8 +59,9 @@ interface TelemetryContextValue {
 
 const TelemetryContext = React.createContext<TelemetryContextValue | undefined>(undefined);
 
-const MAX_CLIENT_HISTORY = 2500;
+const MAX_REALTIME_BUFFER = 600;
 const MAX_EVENTS = 40;
+const OFFLINE_TIMEOUT_MS = 15000;
 
 function makeEvent(
   severity: SystemEvent['severity'],
@@ -81,33 +83,27 @@ function makeEvent(
   };
 }
 
-function appendUniqueRecord(prev: TelemetryRecord[], incoming: TelemetryRecord): TelemetryRecord[] {
-  const exists = prev.some(
-    (row) => row.id === incoming.id || (row.device_id === incoming.device_id && row.timestamp === incoming.timestamp)
-  );
-  if (exists) return prev;
-  const next = [...prev, incoming];
-  if (next.length > MAX_CLIENT_HISTORY) {
-    return next.slice(next.length - MAX_CLIENT_HISTORY);
-  }
-  return next;
-}
-
 export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Default strictly to HARDWARE mode (actual ESP32-C3 backend data)
   const [mode, setModeState] = React.useState<DataSourceMode>('HARDWARE');
 
-  // --- STRICTLY ISOLATED HARDWARE STATE ---
-  const [hardwareState, setHardwareState] = React.useState<BackendDeviceState | null>(null);
-  const [hardwareHistory, setHardwareHistory] = React.useState<TelemetryRecord[]>([]);
-  const [hardwareEvents, setHardwareEvents] = React.useState<SystemEvent[]>([]);
-  const [backendConnected, setBackendConnected] = React.useState<boolean>(false);
-  const [backendError, setBackendError] = React.useState<string | null>(null);
-  const [isLoadingHardware, setIsLoadingHardware] = React.useState<boolean>(true);
-  const prevHardwareEsp32StatusRef = React.useRef<Esp32ConnectionStatus>('UNKNOWN');
+  // --- REAL-TIME MQTT HARDWARE STATE (independent of Supabase availability) ---
+  const [mqttStatus, setMqttStatus] = React.useState<MqttConnectionStatus>('CONNECTING');
+  const [mqttError, setMqttError] = React.useState<string | null>(null);
+  const [mqttReconnectNonce, setMqttReconnectNonce] = React.useState(0);
 
-  // --- STRICTLY ISOLATED DEMO STATE ---
-  const [demoHistory, setDemoHistory] = React.useState<TelemetryRecord[]>(() => generateInitialDemoHistory());
+  const [hardwareRecords, setHardwareRecords] = React.useState<TelemetryRecord[]>([]);
+  const [hardwareLatest, setHardwareLatest] = React.useState<TelemetryRecord | null>(null);
+  const [lastValidHardwareGps, setLastValidHardwareGps] = React.useState<LastValidGps | null>(null);
+  const [lastPacketReceivedAtMs, setLastPacketReceivedAtMs] = React.useState<number | null>(null);
+  const [hardwareEsp32Status, setHardwareEsp32Status] =
+    React.useState<Esp32ConnectionStatus>('UNKNOWN');
+  const [hardwareEvents, setHardwareEvents] = React.useState<SystemEvent[]>([]);
+  const prevEsp32StatusRef = React.useRef<Esp32ConnectionStatus>('UNKNOWN');
+
+  // --- ISOLATED DEMO STATE ---
+  const [demoHistory, setDemoHistory] = React.useState<TelemetryRecord[]>(() =>
+    generateInitialDemoHistory()
+  );
   const [demoScenario, setDemoScenarioState] = React.useState<DemoScenario>('NORMAL');
   const [isDemoStreaming, setIsDemoStreaming] = React.useState<boolean>(true);
   const [demoEvents, setDemoEvents] = React.useState<SystemEvent[]>(() => [
@@ -116,8 +112,8 @@ export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       'DEMO-SIM',
       'Isolated DEMO simulator initialized',
       'Simulator DEMO terisolasi diinisialisasi',
-      'Simulated generator & GPS stream ready for frontend testing without touching the hardware database.',
-      'Stream simulasi generator & GPS siap untuk pengujian tampilan tanpa menyentuh database hardware.'
+      'Simulated generator & GPS stream ready without affecting live MQTT or Supabase history.',
+      'Simulasi generator & GPS siap digunakan tanpa memengaruhi data MQTT atau database.'
     ),
   ]);
 
@@ -129,91 +125,63 @@ export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setDemoEvents((prev) => [evt, ...prev].slice(0, MAX_EVENTS));
   }, []);
 
-  const applyHardwareStateTransition = React.useCallback(
-    (nextState: BackendDeviceState) => {
-      const prevStatus = prevHardwareEsp32StatusRef.current;
-      const nextStatus = nextState.esp32_status;
-      if (prevStatus !== nextStatus) {
-        prevHardwareEsp32StatusRef.current = nextStatus;
-        if (nextStatus === 'ONLINE') {
+  // Subscribe to primary WebSocket TLS MQTT broker (wss://broker.mqtty.com:8884/mqtt)
+  React.useEffect(() => {
+    const unsubscribe = subscribeMqttTelemetry({
+      onStatusChange: (status, errMsg) => {
+        setMqttStatus(status);
+        setMqttError(errMsg ?? null);
+      },
+      onMessage: (record) => {
+        setHardwareLatest(record);
+        setLastPacketReceivedAtMs(Date.now());
+        setHardwareEsp32Status('ONLINE');
+
+        setHardwareRecords((prev) => {
+          const dup = prev.some(
+            (r) => r.device_id === record.device_id && r.timestamp === record.timestamp
+          );
+          if (dup) return prev;
+          const next = [...prev, record];
+          return next.length > MAX_REALTIME_BUFFER
+            ? next.slice(next.length - MAX_REALTIME_BUFFER)
+            : next;
+        });
+
+        if (record.gps.status === 'FIX' && record.gps.latitude !== null && record.gps.longitude !== null) {
+          setLastValidHardwareGps({
+            latitude: record.gps.latitude,
+            longitude: record.gps.longitude,
+            satellites: record.gps.satellites,
+            timestamp: record.timestamp,
+            received_at: record.received_at,
+          });
+        }
+
+        if (prevEsp32StatusRef.current !== 'ONLINE') {
+          prevEsp32StatusRef.current = 'ONLINE';
           pushHardwareEvent(
             makeEvent(
               'NORMAL',
-              nextState.latest?.device_id ?? 'ESP32-C3',
-              'ESP32-C3 device ONLINE',
-              'Perangkat ESP32-C3 ONLINE',
-              'Real-time hardware telemetry link is active and delivering valid packets.',
-              'Koneksi telemetri perangkat keras aktif dan mengirim paket data valid.'
-            )
-          );
-        } else if (nextStatus === 'OFFLINE') {
-          pushHardwareEvent(
-            makeEvent(
-              'ERROR',
-              nextState.latest?.device_id ?? 'ESP32-C3',
-              'ESP32-C3 device OFFLINE',
-              'Perangkat ESP32-C3 OFFLINE',
-              'No telemetry packets received past timeout threshold. Retaining last recorded values.',
-              'Tidak ada paket telemetri melewati batas timeout. Mempertahankan data terakhir.'
+              record.device_id,
+              'ESP32-C3 MQTT stream ONLINE',
+              'Stream MQTT ESP32-C3 ONLINE',
+              `Receiving real-time telemetry from ${DEFAULT_MQTT_TOPIC}.`,
+              `Menerima data telemetri real-time dari ${DEFAULT_MQTT_TOPIC}.`,
+              record.timestamp
             )
           );
         }
-      }
-      setHardwareState(nextState);
-    },
-    [pushHardwareEvent]
-  );
-
-  // Initial & manual REST fetch from Express + SQLite backend
-  const refreshHardware = React.useCallback(async () => {
-    setIsLoadingHardware(true);
-    try {
-      const [latestRes, historyRes] = await Promise.all([
-        fetchLatestHardwareState(),
-        fetchHardwareHistory('all', MAX_CLIENT_HISTORY),
-      ]);
-      applyHardwareStateTransition(latestRes);
-      setHardwareHistory(historyRes.records);
-      setBackendConnected(true);
-      setBackendError(null);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to reach telemetry backend API';
-      setBackendConnected(false);
-      setBackendError(msg);
-    } finally {
-      setIsLoadingHardware(false);
-    }
-  }, [applyHardwareStateTransition]);
-
-  // Mount: Load persisted SQLite history and subscribe to real-time SSE stream
-  React.useEffect(() => {
-    void refreshHardware();
-
-    const unsubscribe = subscribeHardwareStream({
-      onOpen: () => {
-        setBackendConnected(true);
-        setBackendError(null);
-      },
-      onSnapshot: (state) => {
-        setBackendConnected(true);
-        setBackendError(null);
-        applyHardwareStateTransition(state);
-      },
-      onTelemetry: ({ record, state }) => {
-        setBackendConnected(true);
-        setBackendError(null);
-        applyHardwareStateTransition(state);
-        setHardwareHistory((prev) => appendUniqueRecord(prev, record));
 
         if (record.sensors.ina219 === 'ERROR') {
           pushHardwareEvent(
             makeEvent(
               'ERROR',
               record.device_id,
-              'INA219 sensor failure detected',
+              'INA219 sensor error reported',
               'Gangguan sensor INA219 terdeteksi',
-              'ESP32-C3 reported INA219 ERROR. Generator measurements marked unavailable.',
-              'ESP32-C3 melaporkan status INA219 ERROR. Nilai generator ditandai tidak tersedia.',
+              'Generator voltage/current/power marked unavailable.',
+              'Tegangan, arus, dan daya generator ditandai tidak tersedia.',
               record.timestamp
             )
           );
@@ -222,10 +190,10 @@ export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             makeEvent(
               'ERROR',
               record.device_id,
-              'GPS UART module error',
+              'GPS UART error reported',
               'Gangguan modul UART GPS',
-              'ESP32-C3 reported GPS ERROR status.',
-              'ESP32-C3 melaporkan status GPS ERROR.',
+              'ESP32-C3 reported GPS ERROR via MQTT.',
+              'ESP32-C3 melaporkan status GPS ERROR melalui MQTT.',
               record.timestamp
             )
           );
@@ -235,29 +203,47 @@ export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               'WARNING',
               record.device_id,
               'GPS has NO FIX',
-              'GPS belum memperoleh FIX',
-              `GPS active with ${record.gps.satellites ?? 0} satellites; coordinates unavailable.`,
-              `GPS aktif dengan ${record.gps.satellites ?? 0} satelit; koordinat terkini belum tersedia.`,
+              'GPS belum FIX',
+              `GPS module active with ${record.gps.satellites ?? 0} satellites.`,
+              `Modul GPS aktif dengan ${record.gps.satellites ?? 0} satelit.`,
               record.timestamp
             )
           );
         }
-      },
-      onStatus: (state) => {
-        applyHardwareStateTransition(state);
-      },
-      onError: () => {
-        setBackendConnected(false);
-        setBackendError('SSE stream interrupted — attempting automatic reconnect');
       },
     });
 
     return () => {
       unsubscribe();
     };
-  }, [refreshHardware, applyHardwareStateTransition, pushHardwareEvent]);
+  }, [mqttReconnectNonce, pushHardwareEvent]);
 
-  // Isolated DEMO interval (ONLY runs when in DEMO mode and scenario !== OFFLINE)
+  // Offline Watchdog for real-time MQTT stream (retains DATA TERAKHIR without synthetic ticks)
+  React.useEffect(() => {
+    if (lastPacketReceivedAtMs === null) return undefined;
+
+    const timer = window.setInterval(() => {
+      const elapsed = Date.now() - lastPacketReceivedAtMs;
+      if (elapsed > OFFLINE_TIMEOUT_MS && prevEsp32StatusRef.current === 'ONLINE') {
+        prevEsp32StatusRef.current = 'OFFLINE';
+        setHardwareEsp32Status('OFFLINE');
+        pushHardwareEvent(
+          makeEvent(
+            'ERROR',
+            hardwareLatest?.device_id ?? 'ESP32-HA-PLTB-01',
+            'ESP32-C3 MQTT stream OFFLINE',
+            'Stream MQTT ESP32-C3 OFFLINE',
+            'No new MQTT telemetry received past timeout. Retaining last received values.',
+            'Tidak ada paket MQTT baru melewati batas timeout. Mempertahankan data terakhir.'
+          )
+        );
+      }
+    }, 2000);
+
+    return () => window.clearInterval(timer);
+  }, [lastPacketReceivedAtMs, hardwareLatest?.device_id, pushHardwareEvent]);
+
+  // Isolated DEMO interval
   React.useEffect(() => {
     if (mode !== 'DEMO' || !isDemoStreaming || demoScenario === 'OFFLINE') {
       return undefined;
@@ -272,6 +258,10 @@ export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     return () => window.clearInterval(timer);
   }, [mode, isDemoStreaming, demoScenario]);
+
+  const reconnectMqtt = React.useCallback(() => {
+    setMqttReconnectNonce((n) => n + 1);
+  }, []);
 
   const setMode = React.useCallback((nextMode: DataSourceMode) => {
     setModeState(nextMode);
@@ -293,43 +283,47 @@ export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           'DEMO-SIM',
           `DEMO scenario switched to ${scenario}`,
           `Skenario DEMO diubah ke ${scenario}`,
-          'Applies strictly to isolated DEMO view without touching hardware SQLite records.',
-          'Hanya berlaku pada tampilan MODE DEMO tanpa memengaruhi database hardware SQLite.'
+          'Applies strictly to isolated DEMO view.',
+          'Hanya berlaku pada tampilan MODE DEMO.'
         )
       );
     },
     [pushDemoEvent]
   );
 
-  // Derived active-mode view values (100% isolated — HARDWARE never falls back to DEMO!)
   const isHardware = mode === 'HARDWARE';
 
   const activeLatest: TelemetryRecord | null = isHardware
-    ? hardwareState?.latest ?? (hardwareHistory.length > 0 ? hardwareHistory[hardwareHistory.length - 1] : null)
+    ? hardwareLatest
     : demoHistory.length > 0
       ? demoHistory[demoHistory.length - 1]
       : null;
 
-  const activeHistory: TelemetryRecord[] = isHardware ? hardwareHistory : demoHistory;
+  const activeHistory: TelemetryRecord[] = isHardware ? hardwareRecords : demoHistory;
 
   const activeEsp32Status: Esp32ConnectionStatus = isHardware
-    ? hardwareState?.esp32_status ?? 'UNKNOWN'
+    ? hardwareEsp32Status
     : demoScenario === 'OFFLINE'
       ? 'OFFLINE'
       : 'ONLINE';
 
   const activeSystemStatus: SystemHealthStatus = isHardware
-    ? hardwareState?.system_status ?? 'UNKNOWN'
+    ? hardwareLatest
+      ? hardwareEsp32Status === 'OFFLINE'
+        ? 'OFFLINE'
+        : hardwareLatest.system_status
+      : 'UNKNOWN'
     : demoScenario === 'OFFLINE'
       ? 'OFFLINE'
       : activeLatest?.system_status ?? 'UNKNOWN';
 
   const activeLastValidGps: LastValidGps | null = isHardware
-    ? hardwareState?.last_valid_gps ?? extractLastValidGps(hardwareHistory)
+    ? lastValidHardwareGps
     : extractLastValidGps(demoHistory);
 
-  const activeDeviceId = activeLatest?.device_id ?? (isHardware ? 'ESP32-HA-PLTB-01' : 'ESP32-HA-PLTB-01 (DEMO)');
-  const activeTotalRecords = isHardware ? hardwareState?.total_records ?? hardwareHistory.length : demoHistory.length;
+  const activeDeviceId =
+    activeLatest?.device_id ?? (isHardware ? 'ESP32-HA-PLTB-01' : 'ESP32-HA-PLTB-01 (DEMO)');
+
   const activeEvents = isHardware ? hardwareEvents : demoEvents;
 
   const getHistoryForRange = React.useCallback(
@@ -365,19 +359,20 @@ export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     () => ({
       mode,
       setMode,
+      mqttStatus,
+      mqttError,
+      mqttBrokerUrl: DEFAULT_MQTT_BROKER_URL,
+      mqttTopic: DEFAULT_MQTT_TOPIC,
+      reconnectMqtt,
       deviceId: activeDeviceId,
       esp32Status: activeEsp32Status,
       systemStatus: activeSystemStatus,
       latest: activeLatest,
       lastValidGps: activeLastValidGps,
       history: activeHistory,
-      totalRecords: activeTotalRecords,
-      offlineTimeoutMs: hardwareState?.offline_timeout_ms ?? 15000,
+      totalRecords: activeHistory.length,
+      offlineTimeoutMs: OFFLINE_TIMEOUT_MS,
       getHistoryForRange,
-      backendConnected,
-      backendError,
-      isLoadingHardware,
-      refreshHardware,
       demoScenario,
       setDemoScenario,
       isDemoStreaming,
@@ -390,19 +385,16 @@ export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     [
       mode,
       setMode,
+      mqttStatus,
+      mqttError,
+      reconnectMqtt,
       activeDeviceId,
       activeEsp32Status,
       activeSystemStatus,
       activeLatest,
       activeLastValidGps,
       activeHistory,
-      activeTotalRecords,
-      hardwareState?.offline_timeout_ms,
       getHistoryForRange,
-      backendConnected,
-      backendError,
-      isLoadingHardware,
-      refreshHardware,
       demoScenario,
       setDemoScenario,
       isDemoStreaming,

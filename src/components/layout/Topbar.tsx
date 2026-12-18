@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import {
   Cpu,
   FlaskConical,
+  LogOut,
   Menu,
   Moon,
   Pause,
@@ -15,10 +16,12 @@ import {
 import { WindLogo } from '@/assets/WindLogo';
 import { NAV_ROUTES } from '@/routes/routes';
 import { useTelemetry } from '@/hooks/useTelemetry';
+import { useAuth } from '@/hooks/useAuth';
 import { useTheme } from '@/hooks/useTheme';
 import { useLanguage } from '@/hooks/useLanguage';
 import { NotificationMenu } from '@/components/layout/NotificationMenu';
 import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher';
+import { StatusBadge } from '@/components/ui/status-badge';
 import {
   Select,
   SelectContent,
@@ -36,26 +39,27 @@ interface TopbarProps {
 }
 
 export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileMenu, sidebarCollapsed = false }) => {
-  const location = useLocation();
   const {
     mode,
     setMode,
+    mqttStatus,
     esp32Status,
-    backendConnected,
-    isLoadingHardware,
-    refreshHardware,
+    reconnectMqtt,
     demoScenario,
     setDemoScenario,
     isDemoStreaming,
     setIsDemoStreaming,
   } = useTelemetry();
+  const { profile, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { t } = useLanguage();
 
+  const location = useLocation();
   const currentRoute = NAV_ROUTES.find((r) => r.path === location.pathname) ?? NAV_ROUTES[0];
   const routeKey = currentRoute.path as keyof typeof t.nav.routes;
   const routeCopy = t.nav.routes[routeKey] ?? t.nav.routes['/'];
   const isOnline = esp32Status === 'ONLINE';
+  const isMqttConnected = mqttStatus === 'CONNECTED';
 
   return (
     <header className="z-30 flex h-14 sm:h-16 shrink-0 items-center justify-between gap-2 border-b border-scada-border/90 bg-scada-secondary/85 px-2.5 sm:px-5 lg:px-6 backdrop-blur-md">
@@ -106,7 +110,14 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileMenu, sidebarCollaps
 
       {/* Right Controls — Mobile-friendly & never clipped on 360px..1920px */}
       <div className="flex items-center gap-1.5 shrink-0">
-        {/* Mode Switcher (Hidden on tiny <sm mobile since it's cleanly in MobileDrawer; visible sm+) */}
+        {profile && (
+          <StatusBadge
+            status={profile.role === 'admin' ? 'ADMIN' : 'USER'}
+            className="hidden lg:inline-flex"
+          />
+        )}
+
+        {/* Mode Switcher */}
         <div
           role="group"
           aria-label={t.topbar.dataSourceLabel}
@@ -146,33 +157,45 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileMenu, sidebarCollaps
         <LanguageSwitcher compact className="md:hidden" />
         <LanguageSwitcher className="hidden md:inline-flex" />
 
-        {/* Mode-specific secondary controls */}
+        {/* MQTT / Demo controls */}
         {mode === 'HARDWARE' ? (
           <>
             <div
               className={cn(
                 'hidden 2xl:inline-flex h-9 items-center gap-1.5 rounded-md border px-2.5 font-telemetry text-[11px]',
-                backendConnected
+                isMqttConnected
                   ? 'border-scada-primary/35 bg-scada-primary/10 text-scada-bright'
                   : 'border-scada-danger/40 bg-scada-danger/10 text-scada-danger'
               )}
             >
-              {backendConnected ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
-              <span>{backendConnected ? t.topbar.backendOk : t.topbar.backendDown}</span>
+              {isMqttConnected ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
+              <span>
+                {isMqttConnected
+                  ? t.topbar.mqttConnected
+                  : mqttStatus === 'CONNECTING' || mqttStatus === 'RECONNECTING'
+                    ? t.topbar.mqttConnecting
+                    : t.topbar.mqttDisconnected}
+              </span>
             </div>
 
             <Tooltip delayDuration={150}>
               <TooltipTrigger asChild>
                 <button
                   type="button"
-                  onClick={() => void refreshHardware()}
-                  aria-label={t.topbar.refreshTooltip}
+                  onClick={reconnectMqtt}
+                  aria-label={t.topbar.reconnectMqttTooltip}
                   className="hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-md border border-scada-border bg-scada-panel/90 text-scada-text transition-all duration-200 hover:border-scada-primary/60 hover:bg-scada-panel-elevated hover:text-scada-bright"
                 >
-                  <RefreshCw className={cn('h-4 w-4', isLoadingHardware && 'animate-spin text-scada-bright')} />
+                  <RefreshCw
+                    className={cn(
+                      'h-4 w-4',
+                      (mqttStatus === 'CONNECTING' || mqttStatus === 'RECONNECTING') &&
+                        'animate-spin text-scada-bright'
+                    )}
+                  />
                 </button>
               </TooltipTrigger>
-              <TooltipContent>{t.topbar.refreshTooltip}</TooltipContent>
+              <TooltipContent>{t.topbar.reconnectMqttTooltip}</TooltipContent>
             </Tooltip>
           </>
         ) : (
@@ -243,6 +266,23 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileMenu, sidebarCollaps
         </Tooltip>
 
         <NotificationMenu />
+
+        {profile && (
+          <Tooltip delayDuration={150}>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={() => void logout()}
+                aria-label={t.topbar.logoutTooltip}
+                data-testid="topbar-logout-btn"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-scada-border bg-scada-panel/90 text-scada-muted transition-all duration-200 hover:border-scada-danger/60 hover:bg-scada-danger/10 hover:text-scada-danger"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>{t.topbar.logoutTooltip}</TooltipContent>
+          </Tooltip>
+        )}
       </div>
     </header>
   );

@@ -1,130 +1,66 @@
-# HAYANAKA AEROTECH — PLTB Real-Time Monitoring System (ESP32-C3 SuperMini)
+# HAYANAKA AEROTECH — PLTB Monitoring System (React + Supabase + MQTT)
 
-Real-time IoT monitoring platform for a small-scale wind turbine (*Pembangkit Listrik Tenaga Bayu* / PLTB) built for **ESP32-C3 SuperMini** with **INA219** (generator voltage, current, power) and **UART GPS** (latitude, longitude, satellites, FIX status).
+Dashboard monitoring Pembangkit Listrik Tenaga Bayu (PLTB) skala kecil berbasis **React + Vite + TypeScript**, menggunakan **MQTT** (`wss://broker.mqtty.com:8884/mqtt`) untuk komunikasi realtime dari **ESP32-C3 SuperMini** (sensor INA219 + UART GPS) dan **Supabase** (Auth, PostgreSQL, Row Level Security, dan Edge Functions) untuk autentikasi, manajemen peran Admin/User, dan arsip Historical Data.
 
 ---
 
-## 1. System Architecture
+## 1. Arsitektur Sistem
 
 ```text
 ESP32-C3 SuperMini (INA219 + UART GPS)
-        │  Wi-Fi HTTP POST /api/telemetry (JSON every 3–5 s)
+        │  MQTT over TLS (broker.mqtty.com:8883)
         ▼
-Express REST API + SSE Server (server/index.mjs, port 3001)
-        ├── Strict payload validation (server/validation.mjs)
-        ├── SQLite3 persistent storage (server/data/telemetry.sqlite)
-        └── Server-Sent Events (/api/telemetry/stream) + Offline Watchdog
-        ▼
-HAYANAKA AEROTECH Frontend (React + Vite + TypeScript)
-        ├── Ringkasan (/)           — ESP32/INA219/GPS status, 3 Generator KPIs, Historical Data table + CSV
-        ├── Monitoring Energi (/energy) — 3 real-time Generator charts (V, A, W) + Latest/Avg/Min/Max stats
-        └── Pelacakan GPS (/gps)    — Live coordinates, satellites, FIX status & Leaflet OpenStreetMap
+MQTT Broker (broker.mqtty.com)
+        ├── WebSocket TLS (wss://broker.mqtty.com:8884/mqtt) ──▶ React Dashboard (Realtime Overview, Energi, GPS)
+        └── Server Bridge (server/supabaseIngest.mjs / Edge Function ingest-telemetry) ──▶ Supabase PostgreSQL
 ```
 
+- **Monitoring Realtime (`Overview`, `Monitoring Energi`, `Pelacakan GPS`)**: Mengonsumsi MQTT secara langsung sehingga tetap berjalan meskipun koneksi database sedang terputus.
+- **Autentikasi & Hak Akses**:
+  - **User**: Akses `Overview`, `Monitoring Energi` (realtime), dan `Pelacakan GPS` (realtime). Tidak dapat mengakses `Historical Data` atau `User Management` (terlindung di route guard dan PostgreSQL RLS).
+  - **Admin**: Akses penuh termasuk `Data Historis` (`/history`) dan `Manajemen Pengguna` (`/users`).
+
 ---
 
-## 2. REST API & Real-Time Stream Endpoints
+## 2. Konfigurasi Environment Variables
 
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/api/health` | Backend health check, SQLite record count, and ESP32 online/offline state |
-| `POST` | `/api/telemetry` | Receives and validates ESP32-C3 JSON payload, persists to SQLite (deduped by `device_id + timestamp`), broadcasts SSE |
-| `GET` | `/api/telemetry/latest` | Returns latest hardware record, ESP32 connection status (`ONLINE`/`OFFLINE`/`UNKNOWN`), system status, and last valid GPS fix |
-| `GET` | `/api/telemetry/history` | Returns persisted records (`?range=15m\|1h\|6h\|24h\|all&from=&to=&device_id=&limit=`) |
-| `GET` | `/api/telemetry/stream` | Real-time SSE stream (`snapshot`, `telemetry`, `status` watchdog events) |
+Salin `.env.example` menjadi `.env` (file `.env` terabaikan oleh `.gitignore`):
 
-### Telemetry JSON Contract (`POST /api/telemetry`)
-
-```json
-{
-  "device_id": "ESP32-HA-PLTB-01",
-  "timestamp": "2026-12-17T11:01:53+07:00",
-  "generator": {
-    "voltage": 12.45,
-    "current": 0.350,
-    "power": 4.358
-  },
-  "gps": {
-    "latitude": -6.200000,
-    "longitude": 106.816666,
-    "satellites": 8,
-    "status": "FIX"
-  },
-  "sensors": {
-    "ina219": "ACTIVE",
-    "gps": "ACTIVE"
-  }
-}
+```env
+VITE_SUPABASE_URL=https://ojfvvprkdesmxwsiptmm.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_uAfIFJXfeuLa-4TUNJbKlw_gRu1sj2v
+VITE_MQTT_BROKER_URL=wss://broker.mqtty.com:8884/mqtt
+VITE_MQTT_TOPIC=hayanaka/pltb/ESP32-HA-PLTB-01/telemetry
 ```
 
-> Unavailable/error readings MUST be sent as `null` (never `0`) so the backend and frontend honestly mark them `N/A` / `ERROR`.
+> **Keamanan**: Jangan pernah meletakkan `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_PROVISION_SECRET`, `DEVICE_INGEST_SECRET`, atau password default di `.env` dengan prefix `VITE_`.
 
 ---
 
-## 3. SQLite Database Schema (`server/data/telemetry.sqlite`)
+## 3. Setup Supabase Database & Edge Functions
 
-Table `telemetry`:
-- `id` (`INTEGER PRIMARY KEY AUTOINCREMENT`)
-- `device_id` (`TEXT NOT NULL`)
-- `timestamp` (`TEXT NOT NULL`) & `timestamp_ms` (`INTEGER NOT NULL`)
-- `received_at` (`TEXT NOT NULL`) & `received_at_ms` (`INTEGER NOT NULL`)
-- `generator_voltage`, `generator_current`, `generator_power` (`REAL`, nullable)
-- `power_consistency_warning` (`INTEGER NOT NULL DEFAULT 0`)
-- `gps_latitude`, `gps_longitude` (`REAL`, nullable)
-- `gps_satellites` (`INTEGER`, nullable)
-- `gps_status` (`TEXT NOT NULL`: `FIX` | `NO FIX` | `ERROR` | `UNKNOWN`)
-- `ina219_status`, `gps_sensor_status` (`TEXT NOT NULL`: `ACTIVE` | `ERROR` | `UNKNOWN`)
-- `device_connection_status` (`TEXT NOT NULL`: `ONLINE` | `OFFLINE` | `UNKNOWN`)
-- `system_status` (`TEXT NOT NULL`: `NORMAL` | `WARNING` | `ERROR` | `OFFLINE` | `UNKNOWN`)
-- Constraint: `UNIQUE(device_id, timestamp)` to prevent duplicate rows on HTTP retries
-- Indexes: `idx_telemetry_timestamp`, `idx_telemetry_device_time`
+1. Jalankan SQL migration [20261218000001_pltb_auth_roles_history.sql](file:///f:/laragon/www/pltb/supabase/migrations/20261218000001_pltb_auth_roles_history.sql) di **Supabase Dashboard → SQL Editor**.
+2. Deploy 3 Edge Functions dari folder `supabase/functions/`:
+   - `provision-default-admin`
+   - `admin-manage-users`
+   - `ingest-telemetry`
+3. Set server-side secrets pada Supabase Edge Functions (`ADMIN_PROVISION_SECRET`, `DEFAULT_ADMIN_EMAIL`, `DEFAULT_ADMIN_PASSWORD`, `DEVICE_INGEST_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`).
 
 ---
 
-## 4. ESP32-C3 SuperMini Firmware
+## 4. Menjalankan Proyek Secara Lokal
 
-Firmware sketch: `firmware/esp32c3_pltb_telemetry/esp32c3_pltb_telemetry.ino`
-
-Before flashing in Arduino IDE, update the configuration block at the top of the sketch:
-- `WIFI_SSID` and `WIFI_PASSWORD`
-- `SERVER_TELEMETRY_URL` (e.g. `http://<IP_LAN_SERVER>:3001/api/telemetry`)
-- `I2C_SDA_PIN`, `I2C_SCL_PIN` (INA219 I2C pins matching your ESP32-C3 wiring)
-- `GPS_RX_PIN`, `GPS_TX_PIN`, `GPS_BAUD` (UART GPS pins matching your wiring)
-
-Required Arduino libraries: `Adafruit INA219`, `TinyGPSPlus`, `WiFi`, `HTTPClient`.
-
----
-
-## 5. Running Locally
-
-Install dependencies:
 ```bash
+# Instal dependensi
 npm install
-```
 
-Terminal 1 — Start Backend API + SQLite + SSE server (port `3001`):
-```bash
-npm run dev:server
-```
-Optional environment variables:
-- `PORT=3001`
-- `OFFLINE_TIMEOUT_MS=15000` (time without new ESP32 packets before status switches to `OFFLINE`)
-
-Terminal 2 — Start Frontend Vite dev server (proxies `/api/*` to `http://localhost:3001`):
-```bash
+# Jalankan frontend Vite (MQTT realtime & Supabase Auth/DB)
 npm run dev
-```
 
-Typecheck & production build:
-```bash
+# (Opsional) Jalankan server bridge MQTT -> Supabase PostgreSQL
+npm run dev:server
+
+# Pemeriksaan TypeScript & production build
 npm run typecheck
 npm run build
 ```
-
----
-
-## 6. Mode Isolation & Scope Honesty
-
-- **MODE HARDWARE** (default): Reads strictly from the Express + SQLite backend. Never falls back to simulated numbers when ESP32 is offline — displays `OFFLINE` + `DATA TERAKHIR`.
-- **MODE DEMO**: Strictly isolated in-memory simulator for UI testing, labeled `MODE DEMO`, never written to or mixed with the hardware SQLite database.
-- **Measured Scope**: Only the 8 actual ESP32-C3 parameters (Generator V, A, W; GPS Lat, Lng, Satellites, Status; INA219 Status) are reported as hardware telemetry. Battery bank SOC/voltage/temperature and cumulative kWh are not fabricated.

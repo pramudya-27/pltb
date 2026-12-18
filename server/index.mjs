@@ -9,6 +9,7 @@ import {
   insertTelemetryRecord,
 } from './db.mjs';
 import { validateTelemetryPayload } from './validation.mjs';
+import { startMqttSupabaseBridge } from './supabaseIngest.mjs';
 
 const PORT = Number(process.env.PORT || 3001);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -207,6 +208,23 @@ async function startServer() {
     console.log(`Offline TTL  : ${OFFLINE_TIMEOUT_MS} ms`);
     console.log(`Stored rows  : ${initialState.total_records}`);
     console.log('======================================================');
+
+    // Aktifkan bridge MQTT -> Supabase & SQLite bila environment tersedia (non-blocking)
+    if (process.env.ENABLE_MQTT_BRIDGE === 'true' || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.DEVICE_INGEST_SECRET) {
+      startMqttSupabaseBridge({
+        onValidatedRecord: (rawPayload) => {
+          const check = validateTelemetryPayload(rawPayload);
+          if (check.valid) {
+            const stored = insertTelemetryRecord(check.record);
+            if (stored.inserted) {
+              const nextState = buildDeviceStatePayload();
+              lastBroadcastConnectionStatus = nextState.esp32_status;
+              broadcastSse('telemetry', { record: stored.row, state: nextState });
+            }
+          }
+        },
+      });
+    }
   });
 }
 

@@ -1,11 +1,12 @@
 import * as React from 'react';
 import { NavLink } from 'react-router-dom';
-import { Cpu, FlaskConical, Radio, X } from 'lucide-react';
+import { Cpu, FlaskConical, LogOut, Radio, User, X } from 'lucide-react';
 import { WindLogo } from '@/assets/WindLogo';
 import { SidebarVisualLayer } from '@/components/layout/SidebarVisualLayer';
 import { NAV_ROUTES } from '@/routes/routes';
 import { cn } from '@/utils/cn';
 import { useTelemetry } from '@/hooks/useTelemetry';
+import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher';
@@ -25,8 +26,14 @@ interface MobileDrawerProps {
 
 export const MobileDrawer: React.FC<MobileDrawerProps> = ({ open, onClose }) => {
   const { mode, setMode, deviceId, esp32Status, demoScenario, setDemoScenario } = useTelemetry();
+  const { profile, role, logout } = useAuth();
   const { t } = useLanguage();
   const isOnline = esp32Status === 'ONLINE';
+
+  const visibleRoutes = React.useMemo(
+    () => NAV_ROUTES.filter((item) => (role ? item.roles.includes(role) : false)),
+    [role]
+  );
 
   React.useEffect(() => {
     if (!open) return undefined;
@@ -72,7 +79,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ open, onClose }) => 
           <div className="px-2 pb-1.5">
             <span className="scada-micro-label text-scada-subtle">{t.nav.hmiModules}</span>
           </div>
-          {NAV_ROUTES.map((item) => {
+          {visibleRoutes.map((item) => {
             const Icon = item.icon;
             const routeKey = item.path as keyof typeof t.nav.routes;
             const label = t.nav.routes[routeKey]?.label ?? item.label;
@@ -173,7 +180,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ open, onClose }) => 
           </div>
         </nav>
 
-        <div className="relative z-10 border-t border-scada-border/75 p-3">
+        <div className="relative z-10 border-t border-scada-border/75 p-3 space-y-2">
           <div className="rounded-lg border border-scada-border/80 bg-scada-panel/80 p-3 space-y-2 backdrop-blur-md">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 min-w-0">
@@ -182,11 +189,34 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ open, onClose }) => 
               </div>
               <StatusBadge status={esp32Status} pulse={isOnline} />
             </div>
-            <div className="flex items-center justify-between text-[11px] text-scada-muted">
-              <span>{t.nav.telemetryFeed}</span>
-              <StatusBadge status={mode === 'HARDWARE' ? 'HARDWARE' : 'DEMO'} />
-            </div>
           </div>
+
+          {profile && (
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-scada-border/80 bg-scada-panel/85 px-3 py-2 backdrop-blur-md">
+              <div className="flex items-center gap-2 min-w-0">
+                <User className="h-3.5 w-3.5 text-scada-bright shrink-0" />
+                <div className="min-w-0">
+                  <div className="truncate font-heading text-xs font-semibold text-scada-text">
+                    {profile.full_name}
+                  </div>
+                  <div className="truncate font-telemetry text-[10px] text-scada-muted">
+                    @{profile.username} · {profile.role.toUpperCase()}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  void logout();
+                }}
+                aria-label={t.auth.logout}
+                className="inline-flex h-8 w-8 items-center justify-center rounded border border-scada-border text-scada-danger hover:bg-scada-danger/10"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
